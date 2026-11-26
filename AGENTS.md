@@ -75,7 +75,7 @@ uv run pyright       # 静态类型检查（pyrightconfig.json 指向 .venv）
 - **注册**：`on_alconna(Alconna("大雾1", Args["name", str]), rule=Rule(check_group), priority=0, block=True)`。
 - **群组过滤**：`config.py` 读 `dawu_allowed_groups` / `dawu2_allowed_groups`（两者独立），留空放行全部群。`_parse_groups` 兼容 str / int / list——NoneBot 加载自定义配置时会先 `json.loads`，单个群号会变成 int、JSON 数组会变成 list。
 - **官方机器人群过滤**：QQ 官方事件没有数字群号，只有 `group_openid`（十六进制字符串，且按机器人加密，同一群在不同机器人下不同）。`check_group` 对 QQ 事件比对 `dawu_qq_allowed_groups` / `dawu2_qq_allowed_groups`，解析用 `_parse_openids`（**不能**沿用 `_parse_groups`，它按 `isdigit()` 过滤会把 openid 全丢掉）。
-- **精确匹配**：`find_keywords`（定义在 `__init__.py`，不在 `keywords.py`）对每个别名做**子串**匹配（`alias in text`），因此一次输入可命中多个键。`keywords.py` 只负责顶层 `json.loads`。
+- **精确匹配**：`find_keywords`（定义在 `__init__.py`，不在 `keywords.py`）按别名匹配，分两级：① 若有别名与输入**完全相等**，只返回这些键；② 否则对每个键取命中的**最长**别名做子串匹配，并丢弃「命中别名是别的键命中别名**真子串**」的键。第二级规则是为了避免同系列的**通用别名**把具体实验带偏：`keywords.json` 里两个对切透镜实验都登记了别名「对切透镜」，只做子串匹配时输入「对切透镜2」会同时命中 1 号和 2 号（群里/官方机器人侧只看得见第一张，表现为「问 2 回 1」）。一次输入仍可命中多个**真正不同**的键（如「霍尔和磁阻」），只有泛名被更具体的名字覆盖时才丢弃。`keywords.py` 只负责顶层 `json.loads`。
 - **缺失图片**：命中键但 `{键}.jpg` 不存在时，汇总提示缺失的图片文件名。
 - **AI 回退**：精确未命中 → `ai_match(text, KEYWORDS)`，调用 OpenAI 兼容 `/chat/completions`。
 - **速率限制**：按 `user_id` 每 60 秒最多 10 次。

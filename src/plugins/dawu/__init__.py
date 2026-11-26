@@ -72,12 +72,45 @@ dawu1 = on_alconna(
 
 
 def find_keywords(text: str) -> list[str]:
-    found_keywords = []
+    """在输入里找命中的关键词，避免「具体实验名顺带带出同系列另一个」。
+
+    匹配分两级：
+    1. **精确命中**优先：若有别名与输入完全相等，只返回这些键
+       （「对切透镜」这个别名两个实验都登记了，所以只输入它时两个都返回）；
+    2. 只有子串命中时，每个键取它命中的**最长**别名；若某键的命中别名是另一个键
+       命中别名的**真子串**，说明它只是被更具体的名字顺带匹配到，丢弃
+       （输入「对切透镜2」时，1 号仅命中「对切透镜」，是「对切透镜2」的真子串 → 丢弃）。
+    """
+    text = text.strip()
+    if not text:
+        return []
+
+    exact_keywords = [
+        keyword
+        for keyword, aliases in KEYWORDS.items()
+        if any(alias and alias == text for alias in aliases)
+    ]
+    if exact_keywords:
+        return exact_keywords
+
+    matched: list[tuple[str, str]] = []  # (关键词, 命中的最长别名)
     for keyword, aliases in KEYWORDS.items():
+        best_alias = ""
         for alias in aliases:
-            if alias in text:
-                found_keywords.append(keyword)
-                break
+            if alias and alias in text and len(alias) > len(best_alias):
+                best_alias = alias
+        if best_alias:
+            matched.append((keyword, best_alias))
+
+    found_keywords: list[str] = []
+    for keyword, alias in matched:
+        shadowed = any(
+            alias != other_alias and alias in other_alias
+            for other_keyword, other_alias in matched
+            if other_keyword != keyword
+        )
+        if not shadowed:
+            found_keywords.append(keyword)
     return found_keywords
 
 
